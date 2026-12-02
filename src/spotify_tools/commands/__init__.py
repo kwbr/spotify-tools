@@ -2,6 +2,7 @@
 Command modules for Spotify tools CLI commands.
 """
 
+from .backup import backup
 from .configure import configure
 from .create_playlist import create_playlist
 from .list_albums import list_albums
@@ -12,6 +13,7 @@ from .stats import stats
 from .sync_history import sync_history
 
 __all__ = [
+    "backup",
     "configure",
     "create_playlist",
     "list_albums",

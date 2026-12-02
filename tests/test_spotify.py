@@ -26,6 +26,28 @@ redirect_uri = "http://localhost:8888/callback"
         mock_spotify.assert_called_once()
 
 
+def test_spotify_client_requests_extra_scopes(temp_cache_dir, temp_config_dir):
+    (temp_config_dir / "config.toml").write_text(
+        """client_id = "test_id"
+client_secret = "test_secret"
+redirect_uri = "http://localhost:8888/callback"
+"""
+    )
+
+    with (
+        patch("spotify_tools.spotify.SpotifyOAuth") as oauth,
+        spotify.create_spotify_client(
+            temp_cache_dir, extra_scopes=("playlist-read-private",)
+        ),
+    ):
+        assert set(oauth.call_args.kwargs["scope"]) == {
+            "user-library-read",
+            "playlist-modify-private",
+            "user-read-recently-played",
+            "playlist-read-private",
+        }
+
+
 def test_spotify_client_exit():
     client = spotify.SpotifyClient()
     client.client = MagicMock()

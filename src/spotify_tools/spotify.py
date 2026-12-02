@@ -21,9 +21,12 @@ class SpotifyClient:
     Spotify client with context manager support for proper resource management.
     """
 
-    def __init__(self, cache_dir: Path | None = None) -> None:
+    def __init__(
+        self, cache_dir: Path | None = None, *, extra_scopes: tuple[str, ...] = ()
+    ) -> None:
         """Initialize Spotify client."""
         self.cache_dir = cache_dir or config.user_cache_dir()
+        self.extra_scopes = extra_scopes
         self.client: spotipy.Spotify | None = None
 
     def __enter__(self) -> spotipy.Spotify:
@@ -40,6 +43,7 @@ class SpotifyClient:
                     "playlist-modify-private",
                     # Access recently played tracks for play history tracking
                     "user-read-recently-played",
+                    *self.extra_scopes,
                 ),
                 client_id=conf["client_id"],
                 client_secret=conf["client_secret"],
@@ -60,14 +64,17 @@ class SpotifyClient:
         return False  # Don't suppress exceptions
 
 
-def create_spotify_client(cache_dir: Path | None = None) -> SpotifyClient:
+def create_spotify_client(
+    cache_dir: Path | None = None, *, extra_scopes: tuple[str, ...] = ()
+) -> SpotifyClient:
     """
     Create a Spotify client context manager.
 
     Args:
         cache_dir: Directory to store authentication token cache.
+        extra_scopes: Additional permissions needed by the calling command.
 
     Returns:
         SpotifyClient: Context manager for Spotify client.
     """
-    return SpotifyClient(cache_dir)
+    return SpotifyClient(cache_dir, extra_scopes=extra_scopes)
