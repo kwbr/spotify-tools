@@ -16,20 +16,38 @@ from spotify_tools.backup import BackupError, collect_backup
 if TYPE_CHECKING:
     from collections.abc import Iterator
 
-    from spotify_tools.backup import Advance
+    from spotify_tools.backup import Update
 
 
 @contextmanager
-def _terminal_progress(label: str, total: int | None) -> Iterator[Advance]:
+def _terminal_progress(
+    label: str, total: int | None, *, show_count: bool
+) -> Iterator[Update]:
     stream = click.get_text_stream("stderr")
     if not stream.isatty():
-        yield lambda _: None
+        yield lambda _, _detail: None
         return
 
+    empty: list[str] = []
     with click.progressbar(
-        iter(()), length=total, label=label, file=stream, show_pos=True
+        iter(empty),
+        length=total,
+        label=label,
+        file=stream,
+        show_pos=show_count,
+        show_percent=False,
+        show_eta=False,
+        width=16,
+        item_show_func=lambda item: item,
     ) as bar:
-        yield bar.update
+
+        def update(steps: int, detail: str | None) -> None:
+            bar.update(steps, current_item=detail)
+            if not steps:
+                # Page updates change the status without completing a library section.
+                bar.render_progress()
+
+        yield update
 
 
 @click.command()
@@ -47,11 +65,6 @@ def backup(output: Path, playlist: str | None) -> None:
             config.user_cache_dir(),
             extra_scopes=("playlist-read-private", "playlist-read-collaborative"),
         ) as sp:
-            if click.get_text_stream("stderr").isatty():
-                click.echo(
-                    "Fetching playlist…" if playlist else "Fetching playlist list…",
-                    err=True,
-                )
             snapshot, unreadable = collect_backup(
                 sp, playlist, progress=_terminal_progress
             )

@@ -105,10 +105,51 @@ def test_library_backup_shows_progress_for_each_section(
 
     assert result.exit_code == 0, result.output
     display = terminal_stderr.getvalue()
-    assert "Backing up library" in display
-    positions = [display.index(f"{n}/3") for n in range(4)]
+    positions = [
+        display.index(label)
+        for label in ("Playlist 1/1", "Saved albums", "Liked tracks", "Library fetched")
+    ]
     assert positions == sorted(positions)
-    assert "Backing up" not in result.stdout
+    assert "/3" not in display
+    assert "Backup  [" not in result.stdout
+
+
+def test_library_backup_reports_progress_inside_playlist_after_first_fifty(
+    runner, backup_client, terminal_stderr, tmp_path
+):
+    sp, _ = backup_client
+    first_fifty = [{"id": str(n)} for n in range(1, 51)]
+    sp.current_user_playlists.return_value = page(first_fifty, "playlists-next")
+    batch = [{"item": None}] * 50
+
+    def playlist_items(playlist_id, *, limit):
+        assert limit == 50
+        if playlist_id == "51":
+            assert "Playlist 51/51 · fetching" in terminal_stderr.getvalue()
+            return page(batch, "items-next")
+        return page([])
+
+    def next_page(current):
+        if current["next"] == "playlists-next":
+            return page([{"id": "51"}])
+        assert "Playlist 51/51 · 50 items" in terminal_stderr.getvalue()
+        assert "Playlist 51/51 · 51 items" not in terminal_stderr.getvalue()
+        return page([{"item": None}])
+
+    sp.playlist_items.side_effect = playlist_items
+    sp.next.side_effect = next_page
+    output = tmp_path / "library.json"
+    result = runner.invoke(cli, ["backup", "--output", str(output)])
+
+    assert result.exit_code == 0, result.output
+    display = terminal_stderr.getvalue()
+    assert "Playlist 51/51 · 51 items" in display
+    assert "Saved albums · fetching" in display
+    assert "Liked tracks · fetching" in display
+    assert "/53" not in display
+    snapshot = json.loads(output.read_text(encoding="utf-8"))
+    assert len(snapshot["playlists"]) == 51
+    assert len(snapshot["playlists"][-1]["items"]) == 51
 
 
 def test_single_playlist_advances_progress_between_pages(
@@ -133,7 +174,7 @@ def test_single_playlist_advances_progress_between_pages(
     )
 
     assert result.exit_code == 0, result.output
-    assert "Backing up playlist items" in terminal_stderr.getvalue()
+    assert "Playlist  [" in terminal_stderr.getvalue()
     assert "3/3" in terminal_stderr.getvalue()
 
 
