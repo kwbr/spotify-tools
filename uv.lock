@@ -391,7 +391,7 @@ wheels = [
 
 [[package]]
 name = "spotify-tools"
-version = "0.16"
+version = "0.17"
 source = { editable = "." }
 dependencies = [
     { name = "click" },
