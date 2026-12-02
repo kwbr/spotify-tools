@@ -3,13 +3,33 @@
 from __future__ import annotations
 
 import json
+from contextlib import contextmanager
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import click
 from spotipy.exceptions import SpotifyException, SpotifyOauthError
 
 from spotify_tools import config, spotify
 from spotify_tools.backup import BackupError, collect_backup
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
+
+    from spotify_tools.backup import Advance
+
+
+@contextmanager
+def _terminal_progress(label: str, total: int | None) -> Iterator[Advance]:
+    stream = click.get_text_stream("stderr")
+    if not stream.isatty():
+        yield lambda _: None
+        return
+
+    with click.progressbar(
+        iter(()), length=total, label=label, file=stream, show_pos=True
+    ) as bar:
+        yield bar.update
 
 
 @click.command()
@@ -27,7 +47,14 @@ def backup(output: Path, playlist: str | None) -> None:
             config.user_cache_dir(),
             extra_scopes=("playlist-read-private", "playlist-read-collaborative"),
         ) as sp:
-            snapshot, unreadable = collect_backup(sp, playlist)
+            if click.get_text_stream("stderr").isatty():
+                click.echo(
+                    "Fetching playlist…" if playlist else "Fetching playlist list…",
+                    err=True,
+                )
+            snapshot, unreadable = collect_backup(
+                sp, playlist, progress=_terminal_progress
+            )
     except FileNotFoundError as exc:
         raise click.ClickException(
             "Run `spt configure` before backing up Spotify."

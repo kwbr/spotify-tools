@@ -110,7 +110,8 @@ spt backup --playlist 'https://open.spotify.com/playlist/PLAYLIST_ID' --output p
 
 The first backup may ask you to grant playlist read access. The command does
 not change your Spotify library. It exports metadata and playlist items in
-order, not audio files; it does not restore a backup to Spotify.
+order, not audio files; it does not restore a backup to Spotify. In an
+interactive terminal, a progress bar shows the backup as it runs.
 
 Spotify may let the tool see a playlist without letting it read the contents.
 A library backup records those playlists with `items: null` and `items_error`

@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import json
 from datetime import datetime
+from io import StringIO
 
+import click
 import pytest
 from spotipy.exceptions import SpotifyException
 
@@ -51,6 +53,7 @@ def test_backup_collects_all_pages(runner, backup_client, tmp_path):
     result = runner.invoke(cli, ["backup", "--output", str(output)])
 
     assert result.exit_code == 0, result.output
+    assert result.stderr == ""
     snapshot = json.loads(output.read_text(encoding="utf-8"))
     assert snapshot.pop("version") == 1
     assert (
@@ -73,6 +76,65 @@ def test_backup_collects_all_pages(runner, backup_client, tmp_path):
         "playlist-read-private",
         "playlist-read-collaborative",
     )
+
+
+@pytest.fixture
+def terminal_stderr(mocker):
+    class Terminal(StringIO):
+        def isatty(self):
+            return True
+
+    stream = Terminal()
+    get_text_stream = click.get_text_stream
+    mocker.patch.object(
+        click,
+        "get_text_stream",
+        side_effect=lambda name: stream if name == "stderr" else get_text_stream(name),
+    )
+    return stream
+
+
+def test_library_backup_shows_progress_for_each_section(
+    runner, backup_client, terminal_stderr, tmp_path
+):
+    sp, _ = backup_client
+    sp.current_user_playlists.return_value = page([{"id": "playlist-a"}])
+    sp.playlist_items.return_value = page([])
+
+    result = runner.invoke(cli, ["backup", "--output", str(tmp_path / "library.json")])
+
+    assert result.exit_code == 0, result.output
+    display = terminal_stderr.getvalue()
+    assert "Backing up library" in display
+    positions = [display.index(f"{n}/3") for n in range(4)]
+    assert positions == sorted(positions)
+    assert "Backing up" not in result.stdout
+
+
+def test_single_playlist_advances_progress_between_pages(
+    runner, backup_client, terminal_stderr, tmp_path
+):
+    sp, _ = backup_client
+    sp.playlist.return_value = {"id": "playlist-a"}
+    sp.playlist_items.return_value = {
+        **page([{"item": None}], "items-next"),
+        "total": 3,
+    }
+
+    def next_page(_):
+        assert "1/3" in terminal_stderr.getvalue()
+        assert "3/3" not in terminal_stderr.getvalue()
+        return page([{"item": None}, {"item": None}])
+
+    sp.next.side_effect = next_page
+    result = runner.invoke(
+        cli,
+        ["backup", "--playlist", "playlist-a", "--output", str(tmp_path / "list.json")],
+    )
+
+    assert result.exit_code == 0, result.output
+    assert "Backing up playlist items" in terminal_stderr.getvalue()
+    assert "3/3" in terminal_stderr.getvalue()
 
 
 def test_backup_single_playlist_does_not_read_library(runner, backup_client, tmp_path):
