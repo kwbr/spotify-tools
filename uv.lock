@@ -409,7 +409,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "click", specifier = ">=8.3.3" },
+    { name = "click", specifier = ">=8.4.2" },
     { name = "spotipy", specifier = ">=2.26.0" },
 ]
 
