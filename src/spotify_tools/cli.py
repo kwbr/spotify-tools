@@ -7,6 +7,7 @@ from __future__ import annotations
 import click
 
 from .commands import (
+    backup,
     configure,
     create_playlist,
     list_albums,
@@ -39,3 +40,4 @@ cli.add_command(configure)
 cli.add_command(sync_history)
 cli.add_command(rebuild_history)
 cli.add_command(stats)
+cli.add_command(backup)

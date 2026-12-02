@@ -2,7 +2,7 @@
 
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](https://github.com/simonw/s3-credentials/blob/master/LICENSE)
 
-A CLI tool for enhancing music discovery on Spotify. Provides album randomization and playlist creation functionality that Spotify lacks natively.
+A CLI tool for discovering music, creating playlists, and backing up your Spotify library.
 
 ## Installation
 
@@ -43,6 +43,7 @@ Options:
   --help     Show this message and exit.
 
 Commands:
+  backup         Back up playlists, saved albums, and liked tracks to JSON
   configure      Set up Spotify API credentials
   create-playlist Create a playlist from tracks and albums
   list-albums    List albums from user's library
@@ -92,6 +93,30 @@ spt create-playlist --dry-run "album:Dark Side of the Moon"
 # Export resolved track URIs to a file
 spt create-playlist --output backup.txt --name "My Mix" "Bohemian Rhapsody"
 ```
+
+### Spotify Backup
+
+Export your playlists, saved albums, and liked tracks to a local JSON file:
+
+```bash
+spt backup --output spotify-backup.json
+```
+
+To export just one playlist, pass its Spotify URL, URI, or ID:
+
+```bash
+spt backup --playlist 'https://open.spotify.com/playlist/PLAYLIST_ID' --output playlist.json
+```
+
+The first backup may ask you to grant playlist read access. The command does
+not change your Spotify library. It exports metadata and playlist items in
+order, not audio files; it does not restore a backup to Spotify.
+
+Spotify may let the tool see a playlist without letting it read the contents.
+A library backup records those playlists with `items: null` and `items_error`
+and exits nonzero. Use a new output path to save a partial backup; it won't
+replace an existing file. A successful backup replaces the output file if it
+already exists.
 
 ### Cache Management
 
